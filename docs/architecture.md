@@ -15,6 +15,26 @@ not a description of implemented or deployed components.
 - `tests/` will hold backend and ML automated tests.
 - `scripts/` is reserved for repeatable developer and data workflows.
 
+## Implemented backend foundation
+
+- `backend/app/config.py` loads `APP_NAME`, `APP_ENV`, and `DATABASE_URL` from
+  process environment variables or the repository-root `.env` file. Defaults
+  provide a development app name/environment and a local SQLite URL.
+- `backend/app/database.py` creates the SQLAlchemy engine and session factory,
+  exposes the declarative base for future models, and provides a session
+  dependency that closes each session after use. SQLite connections disable
+  the same-thread check so synchronous sessions can be used in the web request
+  environment.
+- `backend/app/main.py` creates the FastAPI application and exposes `GET
+  /health` as a liveness endpoint. It confirms the API process responds; it
+  intentionally does not claim that the database or other services are
+  healthy.
+- Backend tests cover health responses, environment-based settings, and
+  database connectivity against a temporary isolated SQLite database.
+
+No inventory schema or product-specific behavior is implemented in this
+foundation.
+
 ## Planned request and data flow
 
 ```text

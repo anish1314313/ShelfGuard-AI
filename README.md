@@ -59,11 +59,13 @@ boundaries and data-safety principles.
 
 ## Development status
 
-**Current milestone: repository and Python development environment setup.**
-The monorepo, starter documentation, GitHub repository, Python 3.13 virtual
-environment, and pinned backend/ML dependencies are in place. No application
-behavior, models, API endpoints, frontend, datasets, or automated workflows
-have been implemented.
+**Current milestone: backend foundation.** The monorepo, starter documentation,
+GitHub repository, Python 3.13 virtual environment, pinned backend/ML
+dependencies, and initial FastAPI backend foundation are in place. The backend
+now has environment-based settings, SQLAlchemy SQLite session plumbing, and a
+`GET /health` liveness endpoint. Inventory models, forecasting, recall
+matching, the frontend, datasets, and automated workflows have not been
+implemented.
 
 Future work should be delivered in small, reviewed milestones. Synthetic and
 real data must be clearly distinguished, training and evaluation datasets must
@@ -74,20 +76,23 @@ automatically certify food as safe.
 
 ## Development setup
 
-The environment uses Python 3.13. To activate it in PowerShell and verify the
-installed dependency set:
+The environment uses Python 3.13. Copy the example configuration if you want
+to override the defaults, then activate the virtual environment:
 
 ```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 .\.venv\Scripts\Activate.ps1
 python --version
 python -m pip check
 ```
 
-To reproduce the Python setup in the virtual environment:
+Run the backend from the repository root:
 
 ```powershell
-python -m pip install -r backend\requirements.txt -r ml\requirements.txt
+python -m uvicorn backend.app.main:app --reload
 ```
 
-Frontend dependencies and application run commands will be documented when
-that part of the project is implemented.
+The liveness endpoint is available at `http://127.0.0.1:8000/health` and
+returns `{"status":"ok"}` when the API process is responsive. This endpoint
+does not check database connectivity; database connectivity has a separate
+automated test.
