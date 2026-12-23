@@ -13,10 +13,16 @@ recalls can affect products across a supply chain, and surplus food may be
 useful elsewhere. ShelfGuard AI is intended to bring these signals together
 while keeping food safety and data provenance explicit.
 
-## Intended features
+## Implemented backend capability
 
-All of the following remain **planned**; no product features have been
-implemented yet:
+The backend supports inventory batch creation, listing, retrieval, partial
+updates, and soft deletion through its REST API. Deleted records are excluded
+from normal reads but retained in SQLite for possible future traceability.
+The inventory API does not classify products as safe or unsafe.
+
+## Planned features
+
+The following product capabilities remain **planned**:
 
 - Machine-learning demand forecasting and food-waste prediction.
 - NLP-based matching of food inventory against recall notices.
@@ -59,13 +65,11 @@ boundaries and data-safety principles.
 
 ## Development status
 
-**Current milestone: backend foundation.** The monorepo, starter documentation,
-GitHub repository, Python 3.13 virtual environment, pinned backend/ML
-dependencies, and initial FastAPI backend foundation are in place. The backend
-now has environment-based settings, SQLAlchemy SQLite session plumbing, and a
-`GET /health` liveness endpoint. Inventory models, forecasting, recall
-matching, the frontend, datasets, and automated workflows have not been
-implemented.
+**Current milestone: inventory management.** The backend foundation and
+inventory batch API are implemented, including environment-based settings,
+SQLite persistence, soft deletion, and a `GET /health` liveness endpoint.
+Forecasting, recall matching, the frontend, datasets, and automated workflows
+remain unimplemented.
 
 Future work should be delivered in small, reviewed milestones. Synthetic and
 real data must be clearly distinguished, training and evaluation datasets must
@@ -96,3 +100,9 @@ The liveness endpoint is available at `http://127.0.0.1:8000/health` and
 returns `{"status":"ok"}` when the API process is responsive. This endpoint
 does not check database connectivity; database connectivity has a separate
 automated test.
+
+Interactive API documentation is available at `http://127.0.0.1:8000/docs`.
+Inventory routes support `POST /inventory`, `GET /inventory`,
+`GET /inventory/{inventory_id}`, `PATCH /inventory/{inventory_id}`, and
+`DELETE /inventory/{inventory_id}`. The DELETE route soft-deletes records and
+returns no content; it does not erase their stored history.
