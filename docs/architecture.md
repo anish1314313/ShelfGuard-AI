@@ -1,0 +1,61 @@
+# Proposed architecture
+
+This document describes the intended architecture. It is a design proposal,
+not a description of implemented or deployed components.
+
+## Repository boundaries
+
+- `backend/` will contain the FastAPI application, configuration, persistence
+  models, API schemas, routes, and business services.
+- `frontend/` will contain the React and TypeScript user interface.
+- `ml/` will contain preprocessing, forecasting, recall matching, and model
+  evaluation code.
+- `data/` separates raw, processed, and synthetic inputs. Data provenance and
+  the distinction between simulated and real data must be maintained.
+- `tests/` will hold backend and ML automated tests.
+- `scripts/` is reserved for repeatable developer and data workflows.
+
+## Planned request and data flow
+
+```text
+Users
+  -> React dashboard
+  -> FastAPI routes and Pydantic schemas
+  -> backend services
+      -> SQLAlchemy persistence (SQLite initially)
+      -> ML and optimization components
+          -> forecasting / waste prediction
+          -> recall matching / supply-chain tracing
+          -> surplus allocation
+```
+
+The API is the intended boundary between the frontend and backend services.
+Routes should validate requests and delegate business logic to services. The
+data and model pipelines should remain modular so they can be evaluated
+independently of the user interface.
+
+## Planned analytical components
+
+- Forecasting and waste prediction will use separately evaluated
+  scikit-learn/XGBoost models.
+- Recall matching will use NLP methods, with Sentence Transformers among the
+  planned options.
+- Supply-chain relationships will be represented and traversed with
+  NetworkX.
+- Surplus allocation will be modeled as a constrained optimization problem
+  using Google OR-Tools.
+
+The appropriate methods and dependencies are not yet selected or installed.
+No performance claims should be made before reproducible evaluation.
+
+## Safety, data, and evaluation boundaries
+
+- Training and evaluation datasets must be independent. Evaluation data must
+  not leak into training or model selection.
+- Data sources, transformations, and whether records are synthetic or real
+  must be documented.
+- A recall match or supply-chain trace indicates a need for verification; it
+  is not a food-safety determination.
+- Inventory that is recalled or potentially affected must not be recommended
+  for redistribution pending verification.
+- The system must never automatically certify food as safe.

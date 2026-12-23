@@ -1,0 +1,1 @@
+"""ShelfGuard AI backend package."""
