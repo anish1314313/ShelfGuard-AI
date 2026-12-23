@@ -1,1 +1,7 @@
-# Machine-learning dependencies will be selected in a later milestone.
+pandas==3.1.2
+numpy==2.5.5
+scikit-learn==1.10.0
+xgboost==3.5.0
+networkx==3.7
+ortools==9.15.6755
+rapidfuzz==4.0.1
