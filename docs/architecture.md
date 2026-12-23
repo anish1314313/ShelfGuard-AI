@@ -38,14 +38,19 @@ independently of the user interface.
 
 - Forecasting and waste prediction will use separately evaluated
   scikit-learn/XGBoost models.
-- Recall matching will use NLP methods, with Sentence Transformers among the
-  planned options.
+- Recall matching remains unimplemented, and its final approach has not been
+  selected. RapidFuzz is an installed candidate for fuzzy product-name
+  matching against recall notices; it has not yet been integrated or
+  evaluated. Sentence Transformers is a deferred option for semantic matching.
 - Supply-chain relationships will be represented and traversed with
   NetworkX.
 - Surplus allocation will be modeled as a constrained optimization problem
   using Google OR-Tools.
 
-The appropriate methods and dependencies are not yet selected or installed.
+The pinned Python dependencies are listed in the backend and ML requirement
+files and are installed in the local Python 3.13 environment. Dependency
+availability does not imply that these components or methods have been
+implemented. PyTorch, Sentence Transformers, and the Adaption SDK are deferred.
 No performance claims should be made before reproducible evaluation.
 
 ## Safety, data, and evaluation boundaries

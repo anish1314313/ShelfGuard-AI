@@ -15,8 +15,8 @@ while keeping food safety and data provenance explicit.
 
 ## Intended features
 
-All of the following are **planned**; none are implemented in this initialization
-milestone:
+All of the following remain **planned**; no product features have been
+implemented yet:
 
 - Machine-learning demand forecasting and food-waste prediction.
 - NLP-based matching of food inventory against recall notices.
@@ -25,17 +25,30 @@ milestone:
   opportunities.
 - An interactive inventory dashboard.
 
-## Planned technology stack
+## Technology stack and status
 
-- **Backend:** Python, FastAPI, SQLite, SQLAlchemy, and Pydantic.
-- **Frontend:** React, TypeScript, Vite, and Tailwind CSS.
-- **Machine learning and optimization:** scikit-learn, XGBoost, Sentence
-  Transformers, NetworkX, and Google OR-Tools.
-- **Quality and delivery:** pytest and GitHub Actions.
-- **Development workflow:** Adaptation for model customization, Prelint for
-  pull-request reviews, and Vixentio for coordinated development.
+The local Python 3.13 environment is configured, and the following pinned
+dependencies are installed:
 
-These are intended technologies, not installed or configured dependencies.
+- **Backend:** FastAPI, Uvicorn, SQLAlchemy, Pydantic, pydantic-settings,
+  python-dotenv, HTTPX, and pytest.
+- **Data and machine learning:** pandas, NumPy, scikit-learn, XGBoost,
+  NetworkX, Google OR-Tools, and RapidFuzz.
+
+The dependency pins are recorded in
+[backend/requirements.txt](backend/requirements.txt) and
+[ml/requirements.txt](ml/requirements.txt). Installing these libraries does not
+mean that application behavior or model pipelines have been implemented.
+
+The following remain planned or deferred: SQLite as the initial database; a
+React, TypeScript, Vite, and Tailwind CSS frontend; Sentence Transformers;
+PyTorch; and the Adaption SDK for model customization. GitHub Actions workflows
+have not yet been configured. Prelint is connected for pull-request reviews;
+Vixentio is intended for coordinated development.
+
+RapidFuzz is an **initial candidate** for fuzzy product-name matching during
+recall detection. It is installed, but no recall-matching code uses it yet; the
+final matching approach remains to be evaluated and selected.
 
 ## Architecture
 
@@ -46,10 +59,11 @@ boundaries and data-safety principles.
 
 ## Development status
 
-**Current milestone: project initialization only.** The repository structure,
-starter documentation, Git `main` branch, and local Python virtual environment
-are set up. No application behavior, models, API endpoints, UI, datasets, or
-project dependencies have been added.
+**Current milestone: repository and Python development environment setup.**
+The monorepo, starter documentation, GitHub repository, Python 3.13 virtual
+environment, and pinned backend/ML dependencies are in place. No application
+behavior, models, API endpoints, frontend, datasets, or automated workflows
+have been implemented.
 
 Future work should be delivered in small, reviewed milestones. Synthetic and
 real data must be clearly distinguished, training and evaluation datasets must
@@ -58,17 +72,22 @@ evaluation. Potentially recalled or affected inventory must not be recommended
 for redistribution pending verification, and the system must never
 automatically certify food as safe.
 
-## Getting started
+## Development setup
 
-The local environment was created with Python 3.13. No dependencies have been
-installed yet. Once a later milestone defines dependencies, they can be
-installed into the local environment using:
+The environment uses Python 3.13. To activate it in PowerShell and verify the
+installed dependency set:
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
-python -m pip install -r backend\requirements.txt
+python --version
+python -m pip check
 ```
 
-The backend and ML requirement files are intentionally empty at this stage.
-Frontend dependencies and runnable commands will be documented when the
-frontend is implemented.
+To reproduce the Python setup in the virtual environment:
+
+```powershell
+python -m pip install -r backend\requirements.txt -r ml\requirements.txt
+```
+
+Frontend dependencies and application run commands will be documented when
+that part of the project is implemented.
