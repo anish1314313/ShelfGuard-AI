@@ -7,10 +7,10 @@ from typing import Any
 
 import pytest
 from httpx import ASGITransport, AsyncClient, Response
-from sqlalchemy import URL, create_engine
+from sqlalchemy import URL, create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 
-from backend.app.database import Base, get_db
+from backend.app.database import Base, get_db, register_sqlite_functions
 from backend.app.main import app
 
 
@@ -22,6 +22,7 @@ def isolated_session_factory(
         URL.create("sqlite", database=str(tmp_path / "inventory-test.db")),
         connect_args={"check_same_thread": False},
     )
+    event.listen(test_engine, "connect", register_sqlite_functions)
     Base.metadata.create_all(bind=test_engine)
     test_session_factory = sessionmaker(
         bind=test_engine,

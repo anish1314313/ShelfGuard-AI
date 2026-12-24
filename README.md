@@ -106,3 +106,25 @@ Inventory routes support `POST /inventory`, `GET /inventory`,
 `GET /inventory/{inventory_id}`, `PATCH /inventory/{inventory_id}`, and
 `DELETE /inventory/{inventory_id}`. The DELETE route soft-deletes records and
 returns no content; it does not erase their stored history.
+
+`GET /inventory` returns the existing inventory-array response and supports
+database-backed filtering, sorting, and pagination. For example:
+
+```text
+GET /inventory?search=milk&brand=Farm%20Fresh&storage_location=Cooler%20A
+GET /inventory?expires_after=2026-12-01&expires_before=2026-12-31
+GET /inventory?sort_by=expiration_date&sort_order=asc&limit=25&offset=0
+```
+
+`search` matches part of a product name without case sensitivity; `brand`,
+`supplier`, and `storage_location` are exact matches. Expiration bounds are
+inclusive, and a batch with no expiration date is excluded whenever either
+expiration bound is supplied. Sorting accepts `id`, `product_name`,
+`expiration_date`, `received_date`, or `quantity`, with `asc` or `desc`
+direction; tied values are ordered by ID ascending and missing expiration dates
+sort last. The default is ID ascending. `limit` defaults to 100 and must be
+between 1 and 100; `offset` defaults to 0 and must be between 0 and 10,000.
+This means the list endpoint now returns at most 100 records by default,
+rather than an unbounded result. Invalid dates, unsupported sort values, and
+reversed expiration ranges are rejected with HTTP 422. Soft-deleted batches
+are always excluded.
