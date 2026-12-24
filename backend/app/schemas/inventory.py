@@ -109,3 +109,13 @@ class InventoryRead(BaseModel):
     quantity: Decimal
     received_date: date
     expiration_date: date | None
+
+
+class InventoryPage(BaseModel):
+    """Paginated inventory list response."""
+
+    items: list[InventoryRead]
+    total: int
+    limit: int
+    offset: int
+    has_more: bool

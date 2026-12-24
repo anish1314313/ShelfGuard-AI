@@ -5,6 +5,7 @@ from typing import Literal
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import ColumnElement
 
 from backend.app.models.inventory import InventoryBatch
 from backend.app.schemas.inventory import InventoryCreate, InventoryUpdate
@@ -17,6 +18,16 @@ InventorySortField = Literal[
     "quantity",
 ]
 SortOrder = Literal["asc", "desc"]
+
+
+def _case_insensitive_exact_filter(
+    db: Session,
+    column: ColumnElement[str],
+    value: str,
+) -> ColumnElement[bool]:
+    if db.get_bind().dialect.name == "sqlite":
+        return func.shelfguard_casefold(column) == func.shelfguard_casefold(value)
+    return func.lower(column) == value.lower()
 
 
 def create_inventory_batch(
@@ -43,12 +54,12 @@ def list_inventory_batches(
     sort_order: SortOrder,
     limit: int,
     offset: int,
-) -> list[InventoryBatch]:
-    statement = select(InventoryBatch).where(InventoryBatch.deleted_at.is_(None))
+) -> tuple[list[InventoryBatch], int]:
+    filters: list[ColumnElement[bool]] = [InventoryBatch.deleted_at.is_(None)]
 
     if search is not None:
         if db.get_bind().dialect.name == "sqlite":
-            statement = statement.where(
+            filters.append(
                 func.instr(
                     func.shelfguard_casefold(InventoryBatch.product_name),
                     func.shelfguard_casefold(search),
@@ -56,28 +67,43 @@ def list_inventory_batches(
                 > 0
             )
         else:
-            statement = statement.where(
+            filters.append(
                 InventoryBatch.product_name.ilike(f"%{search}%")
             )
     if brand is not None:
-        statement = statement.where(InventoryBatch.brand == brand)
+        filters.append(
+            _case_insensitive_exact_filter(db, InventoryBatch.brand, brand)
+        )
     if supplier is not None:
-        statement = statement.where(InventoryBatch.supplier == supplier)
+        filters.append(
+            _case_insensitive_exact_filter(db, InventoryBatch.supplier, supplier)
+        )
     if storage_location is not None:
-        statement = statement.where(
-            InventoryBatch.storage_location == storage_location
+        filters.append(
+            _case_insensitive_exact_filter(
+                db,
+                InventoryBatch.storage_location,
+                storage_location,
+            )
         )
     if expires_before is not None or expires_after is not None:
-        statement = statement.where(InventoryBatch.expiration_date.is_not(None))
+        filters.append(InventoryBatch.expiration_date.is_not(None))
     if expires_before is not None:
-        statement = statement.where(
+        filters.append(
             InventoryBatch.expiration_date <= expires_before
         )
     if expires_after is not None:
-        statement = statement.where(
+        filters.append(
             InventoryBatch.expiration_date >= expires_after
         )
 
+    total = db.scalar(
+        select(func.count(InventoryBatch.id)).where(*filters)
+    )
+    if total is None:
+        raise RuntimeError("Inventory total query returned no result")
+
+    statement = select(InventoryBatch).where(*filters)
     sort_column = {
         "id": InventoryBatch.id,
         "product_name": InventoryBatch.product_name,
@@ -95,7 +121,7 @@ def list_inventory_batches(
         ordering.append(InventoryBatch.id.asc())
 
     statement = statement.order_by(*ordering).limit(limit).offset(offset)
-    return list(db.scalars(statement).all())
+    return list(db.scalars(statement).all()), total
 
 
 def get_inventory_batch(db: Session, inventory_id: int) -> InventoryBatch | None:

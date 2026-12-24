@@ -8,7 +8,12 @@ from sqlalchemy.orm import Session
 
 from backend.app.database import get_db
 from backend.app.models.inventory import InventoryBatch
-from backend.app.schemas.inventory import InventoryCreate, InventoryRead, InventoryUpdate
+from backend.app.schemas.inventory import (
+    InventoryCreate,
+    InventoryPage,
+    InventoryRead,
+    InventoryUpdate,
+)
 from backend.app.services import inventory as inventory_service
 from backend.app.services.inventory import InventorySortField, SortOrder
 
@@ -29,7 +34,7 @@ def create_inventory(
     return inventory_service.create_inventory_batch(db, inventory)
 
 
-@router.get("", response_model=list[InventoryRead])
+@router.get("", response_model=InventoryPage)
 def list_inventory(
     db: DatabaseSession,
     search: Annotated[str | None, Query(min_length=1, max_length=200)] = None,
@@ -45,7 +50,7 @@ def list_inventory(
     sort_order: SortOrder = "asc",
     limit: Annotated[int, Query(ge=1, le=100)] = 100,
     offset: Annotated[int, Query(ge=0, le=MAX_INVENTORY_OFFSET)] = 0,
-) -> list[InventoryBatch]:
+) -> InventoryPage:
     if (
         expires_before is not None
         and expires_after is not None
@@ -56,7 +61,7 @@ def list_inventory(
             detail="expires_after must be on or before expires_before",
         )
 
-    return inventory_service.list_inventory_batches(
+    items, total = inventory_service.list_inventory_batches(
         db,
         search=search,
         brand=brand,
@@ -68,6 +73,13 @@ def list_inventory(
         sort_order=sort_order,
         limit=limit,
         offset=offset,
+    )
+    return InventoryPage(
+        items=items,
+        total=total,
+        limit=limit,
+        offset=offset,
+        has_more=offset + len(items) < total,
     )
 
 

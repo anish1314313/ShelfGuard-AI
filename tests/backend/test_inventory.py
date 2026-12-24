@@ -37,7 +37,12 @@ def test_inventory_create_list_and_get(api_client) -> None:
 
     list_response = api_client("GET", "/inventory")
     assert list_response.status_code == 200
-    assert [item["id"] for item in list_response.json()] == [created["id"]]
+    listing = list_response.json()
+    assert [item["id"] for item in listing["items"]] == [created["id"]]
+    assert listing["total"] == 1
+    assert listing["limit"] == 100
+    assert listing["offset"] == 0
+    assert listing["has_more"] is False
 
     get_response = api_client("GET", f"/inventory/{created['id']}")
     assert get_response.status_code == 200
@@ -130,7 +135,9 @@ def test_inventory_delete_soft_deletes_and_hides_record(
     assert response.status_code == 204
     assert response.content == b""
     assert api_client("GET", f"/inventory/{created['id']}").status_code == 404
-    assert api_client("GET", "/inventory").json() == []
+    inventory_list = api_client("GET", "/inventory").json()
+    assert inventory_list["items"] == []
+    assert inventory_list["total"] == 0
 
     with isolated_session_factory() as session:
         stored_batch = session.scalar(
@@ -144,14 +151,14 @@ def test_inventory_delete_soft_deletes_and_hides_record(
 @pytest.mark.parametrize(
     ("query", "expected_name", "near_match"),
     [
-        ("brand=Farm%20Fresh", "Whole Milk", {"brand": "Farm Fresh Outlet"}),
+        ("brand=fARM%20fRESH", "Whole Milk", {"brand": "Farm Fresh Outlet"}),
         (
-            "supplier=Local%20Dairy",
+            "supplier=lOCAL%20dAIRY",
             "Whole Milk",
             {"supplier": "Local Dairy Services"},
         ),
         (
-            "storage_location=Cooler%20A",
+            "storage_location=cOOLER%20a",
             "Whole Milk",
             {"storage_location": "Cooler A-Overflow"},
         ),
@@ -183,7 +190,9 @@ def test_inventory_list_exact_filters(
     response = api_client("GET", f"/inventory?{query}")
 
     assert response.status_code == 200
-    assert [item["product_name"] for item in response.json()] == [expected_name]
+    assert [
+        item["product_name"] for item in response.json()["items"]
+    ] == [expected_name]
 
 
 def test_inventory_list_search_is_case_insensitive_and_combines_filters(
@@ -214,7 +223,7 @@ def test_inventory_list_search_is_case_insensitive_and_combines_filters(
     )
 
     assert response.status_code == 200
-    assert [item["id"] for item in response.json()] == [expected["id"]]
+    assert [item["id"] for item in response.json()["items"]] == [expected["id"]]
 
 
 def test_inventory_list_search_casefolds_unicode_product_names(api_client) -> None:
@@ -244,9 +253,19 @@ def test_inventory_list_search_casefolds_unicode_product_names(api_client) -> No
         "/inventory",
         params={"search": "STRASSE"},
     )
+    accent_sensitive_response = api_client(
+        "GET",
+        "/inventory",
+        params={"search": "ecl"},
+    )
 
-    assert [item["id"] for item in accented_response.json()] == [eclair["id"]]
-    assert [item["id"] for item in casefold_response.json()] == [strasse["id"]]
+    assert [
+        item["id"] for item in accented_response.json()["items"]
+    ] == [eclair["id"]]
+    assert [
+        item["id"] for item in casefold_response.json()["items"]
+    ] == [strasse["id"]]
+    assert accent_sensitive_response.json()["items"] == []
 
 
 def test_inventory_list_expiration_bounds_are_inclusive_and_exclude_nulls(
@@ -304,17 +323,17 @@ def test_inventory_list_expiration_bounds_are_inclusive_and_exclude_nulls(
     )
 
     assert both_bounds.status_code == 200
-    assert {item["id"] for item in both_bounds.json()} == {
+    assert {item["id"] for item in both_bounds.json()["items"]} == {
         lower_bound["id"],
         middle["id"],
         upper_bound["id"],
     }
-    assert {item["id"] for item in after_bound.json()} == {
+    assert {item["id"] for item in after_bound.json()["items"]} == {
         middle["id"],
         upper_bound["id"],
         outside.json()["id"],
     }
-    assert {item["id"] for item in before_bound.json()} == {
+    assert {item["id"] for item in before_bound.json()["items"]} == {
         lower_bound["id"],
         middle["id"],
     }
@@ -336,9 +355,12 @@ def test_inventory_list_empty_result_and_soft_deleted_exclusion(api_client) -> N
     response = api_client("GET", "/inventory?search=milk")
     empty_response = api_client("GET", "/inventory?search=not-found")
 
-    assert [item["id"] for item in response.json()] == [active["id"]]
+    assert [item["id"] for item in response.json()["items"]] == [active["id"]]
+    assert response.json()["total"] == 1
     assert empty_response.status_code == 200
-    assert empty_response.json() == []
+    assert empty_response.json()["items"] == []
+    assert empty_response.json()["total"] == 0
+    assert empty_response.json()["has_more"] is False
 
 
 @pytest.mark.parametrize(
@@ -413,27 +435,27 @@ def test_inventory_list_sorting_has_deterministic_id_ties_and_nulls_last(
         "/inventory?sort_by=id&sort_order=desc",
     ).json()
 
-    assert [item["id"] for item in ascending] == [
+    assert [item["id"] for item in ascending["items"]] == [
         first_apple["id"],
         second_apple["id"],
         banana["id"],
     ]
-    assert [item["id"] for item in descending] == [
+    assert [item["id"] for item in descending["items"]] == [
         first_apple["id"],
         second_apple["id"],
         banana["id"],
     ]
-    assert [item["id"] for item in expiration_order] == [
+    assert [item["id"] for item in expiration_order["items"]] == [
         first_apple["id"],
         second_apple["id"],
         banana["id"],
     ]
-    assert [item["id"] for item in received_order] == [
+    assert [item["id"] for item in received_order["items"]] == [
         banana["id"],
         first_apple["id"],
         second_apple["id"],
     ]
-    assert [item["id"] for item in id_descending] == [
+    assert [item["id"] for item in id_descending["items"]] == [
         second_apple["id"],
         banana["id"],
         first_apple["id"],
@@ -452,17 +474,27 @@ def test_inventory_list_paginates_in_default_id_order(api_client) -> None:
 
     response = api_client("GET", "/inventory?limit=2&offset=2")
 
-    assert [item["id"] for item in response.json()] == [
+    assert [item["id"] for item in response.json()["items"]] == [
         created[2]["id"],
         created[3]["id"],
     ]
+    assert response.json()["total"] == 5
+    assert response.json()["limit"] == 2
+    assert response.json()["offset"] == 2
+    assert response.json()["has_more"] is True
 
 
 def test_inventory_list_accepts_maximum_offset(api_client) -> None:
     response = api_client("GET", "/inventory?offset=10000")
 
     assert response.status_code == 200
-    assert response.json() == []
+    assert response.json() == {
+        "items": [],
+        "total": 0,
+        "limit": 100,
+        "offset": 10000,
+        "has_more": False,
+    }
 
 
 def test_inventory_list_filters_before_paginating(api_client) -> None:
@@ -496,9 +528,23 @@ def test_inventory_list_filters_before_paginating(api_client) -> None:
         "GET",
         "/inventory?brand=Target%20Brand&limit=2&offset=1",
     )
+    final_page = api_client(
+        "GET",
+        "/inventory?brand=Target%20Brand&limit=2&offset=2",
+    )
 
-    assert [item["id"] for item in first_page.json()] == matching_ids[:2]
-    assert [item["id"] for item in second_page.json()] == matching_ids[1:]
+    assert [item["id"] for item in first_page.json()["items"]] == matching_ids[:2]
+    assert first_page.json()["total"] == 3
+    assert first_page.json()["limit"] == 2
+    assert first_page.json()["offset"] == 0
+    assert first_page.json()["has_more"] is True
+    assert [item["id"] for item in second_page.json()["items"]] == matching_ids[1:]
+    assert second_page.json()["total"] == 3
+    assert second_page.json()["has_more"] is False
+    assert [item["id"] for item in final_page.json()["items"]] == [matching_ids[2]]
+    assert final_page.json()["total"] == 3
+    assert final_page.json()["offset"] == 2
+    assert final_page.json()["has_more"] is False
 
 
 def test_inventory_endpoints_are_in_swagger_openapi(api_client) -> None:
