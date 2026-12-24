@@ -1,6 +1,15 @@
 <!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>RoomSense • Acoustic studio</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f4f3ef;color:#203b37;font:15px system-ui}main{max-width:1140px;margin:auto;padding:3vw}header,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{font-weight:750;font-size:24px;padding-bottom:20px;border-bottom:1px solid #ccc}small,label{font-size:12px;letter-spacing:.04em;font-weight:600}h1{font:normal clamp(32px,4vw,52px) Georgia;margin:26px 0 6px}p{line-height:1.55;color:#526563;margin:8px 0 18px}section{display:grid;grid-template-columns:1.8fr 1fr;gap:18px}article{border-radius:20px;background:white;padding:22px;min-width:0;margin-bottom:16px}#stage{background:#e2e9e4}svg{width:100%;touch-action:none;user-select:none}button,select,input[type=file]::file-selector-button{font:600 14px system-ui;border:none;border-radius:24px;padding:11px 16px;background:#e9efec;color:#214841;cursor:pointer}button:hover,button.active{background:#194e45;color:white}button:disabled{opacity:.5}input{accent-color:#186859;max-width:100%}input[type=range]{width:100%}b{font-size:28px}h2{font-size:18px;margin:0 0 12px}hr{border:0;border-top:1px solid #ddd;margin:18px 0}#metrics{background:#143f38;color:white}#metrics p{color:#d1e4dc}#metrics b{color:#e5f5b7}#stage p{font-size:13px}summary{cursor:pointer} @media(max-width:740px){section{display:block}article{padding:15px}}
+
+#examples{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#examples button{border-radius:12px;text-align:left;padding:14px;line-height:1.5}
+#examples button span{display:block;font-size:13px;font-weight:400}
+#examples button:disabled{opacity:.75;cursor:default;background:#edf1ee;color:#294840}
+#examples i{display:block;background:currentColor;height:4px;border-radius:4px;margin:8px 0}
+#examples details{grid-column:1/-1;margin:8px 0}
+#examples details div{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+#cue{padding:12px;background:#fff1d8;border-radius:10px;color:#63461d}
 </style>
 <main><header>◩ RoomSense <small>ACOUSTIC STUDIO &nbsp; / &nbsp; 01</small></header>
 <h1>Hear your room before you move.</h1><p>Compare a study spot by the wall with a desk farther inside the room.</p>
@@ -16,7 +25,11 @@
 <p>Choose a short, dry voice recording. Your file stays on this device. Headphones work best.</p>
 <input type=file id=file accept="audio/*"><p id=status role=status>No recording selected</p>
 <div class=row><button id=a>Play original layout</button><button id=b>Play revised layout</button><button id=stop>Stop</button></div>
-<hr><h2>Measured room examples</h2><p id=note></p><div id=examples class=row></div></article></div>
+<hr><h2>How long does the echo last?</h2>
+<p>Hear your voice in two furniture layouts measured in the same research room. Listen for how long the sound lingers after you stop speaking. These examples stay the same when you move the desk.</p>
+<p id="cue" role="status">Choose a voice recording above to unlock playback.</p>
+<div id="examples"></div>
+<details><summary>Measurement details and credits</summary><p id=note></p></details></article></div>
 <div><article id=metrics><h2>Estimated echo decay · RT60</h2><div class=row><div><small>ORIGINAL</small><br><b id=before></b></div>→<div><small>REVISED</small><br><b id=after></b></div></div><hr><small>WALL REFLECTION / DIRECT SOUND</small><br><b id=early></b><p id=reason></p></article>
 <article><h2>Calibrate the original layout</h2><label>Original RT60 at 500 Hz · <span id="seconds"></span><input type="range" id="baseline" min=".15" max="2.5" step=".01" value="1.11"></label><p id="cal"></p><hr><h2>Desk placement</h2><label>Across <span id=xx></span><input id=x type=range min=75 max=405 value=100 step=5></label><br><label>Depth <span id=yy></span><input id=y type=range min=65 max=345 value=85 step=5></label><hr>
 <h2>Soft furnishings</h2><label><input id=rug type=checkbox checked> Large rug · 6 m²</label><br><br><label><input id=cur type=checkbox> Heavy curtains · 5 m²</label>
@@ -68,12 +81,16 @@ render()
 </script>
 <script>
 let ctx,clip,source,bus
+function updateExamples(message){
+ $('cue').textContent=message
+ for(const button of $('examples').querySelectorAll('button'))button.disabled=!clip
+}
 function stopSound(){source?.stop();bus?.disconnect();source=null;bus=null}
-$('stop').onclick=()=>{stopSound();$('status').textContent='Stopped'}
+$('stop').onclick=()=>{stopSound();$('status').textContent='Stopped';if(clip)updateExamples('Stopped. Choose another example.')}
 $('file').onchange=async e=>{
- stopSound();clip=null
- try{ctx??=new AudioContext();$('status').textContent='Reading clip…';clip=await ctx.decodeAudioData(await e.target.files[0].arrayBuffer());$('status').textContent='Ready · first '+Math.min(clip.duration,12).toFixed(1)+' seconds'}
- catch{$('status').textContent='Choose a short WAV or MP3 recording.'}}
+ stopSound();clip=null;updateExamples('Reading your recording…')
+ try{ctx??=new AudioContext();$('status').textContent='Reading clip…';clip=await ctx.decodeAudioData(await e.target.files[0].arrayBuffer());$('status').textContent='Ready · first '+Math.min(clip.duration,12).toFixed(1)+' seconds';updateExamples('Ready. Play Short echo first, then Long echo.')}
+ catch{$('status').textContent='Choose a short WAV or MP3 recording.';updateExamples('Choose a valid voice recording above.')}}
 async function play(mode){
  if(!clip){$('status').textContent='Choose a voice file first.';return}
  stopSound();ctx.resume()
@@ -90,14 +107,31 @@ async function play(mode){
  let filter=ctx.createConvolver();filter.normalize=false;filter.buffer=buf
  bus=ctx.createGain();bus.gain.value=.47/Math.sqrt(data.reduce((a,b)=>a+b*b,0))
  source=ctx.createBufferSource();source.buffer=clip;source.connect(filter).connect(bus).connect(ctx.destination)
- $('status').textContent='Playing · '+mode
- source.onended=()=>{if(source?.buffer===clip&&ctx.currentTime>=finish)$('status').textContent='Playback complete'}
- const finish=ctx.currentTime+Math.min(12,clip.duration)
+ const label=real?labels[ids.indexOf(mode)]:mode+' layout'
+ $('status').textContent='Playing · '+label
+ updateExamples('Playing · '+label)
+ const current=source
+ source.onended=()=>{if(source===current){$('status').textContent='Playback complete';updateExamples('Played · '+label)}}
  source.start(0,0,Math.min(12,clip.duration))
 }
 $('a').onclick=()=>play('original');$('b').onclick=()=>play('revised')
-$('note').innerHTML='Six measured layouts in one research room. Compare 0212 with 0769. Times are broadband T20 estimates extrapolated to 60 dB. <br><small>Adapted from <a href="https://zenodo.org/records/4923187">Motus</a> by Götz, Schlecht &amp; Pulkki · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Source 1, mono, cropped and normalized.</small>'
-for(let id of Object.keys(measured).sort((a,b)=>measured[a][0]-measured[b][0])){let btn=document.createElement('button');btn.textContent=id+' · '+measured[id][0].toFixed(2)+' s';btn.onclick=()=>play(id);$('examples').append(btn)}
+$('note').innerHTML='Six measured layouts in one research room. The bars compare decay times. Times are broadband T20 estimates extrapolated to 60 dB. <br><small>Adapted from <a href="https://zenodo.org/records/4923187">Motus</a> by Götz, Schlecht &amp; Pulkki · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Source 1, mono, cropped and normalized.</small>'
+
+const ids=Object.keys(measured).sort((a,b)=>measured[a][0]-measured[b][0])
+const labels=['Short echo','Very brief','Brief','Moderate','Lingering','Long echo']
+const more=document.createElement('details')
+more.innerHTML='<summary>Compare four more layouts</summary><div></div>'
+for(const i of [0,5,1,2,3,4]){
+ const id=ids[i],seconds=measured[id][0]
+ const btn=document.createElement('button')
+ btn.innerHTML='▶ '+labels[i]+'<i style="width:'+Math.round(seconds/measured[ids[5]][0]*100)+'%"></i><span>'+seconds.toFixed(2)+' seconds</span>'
+ btn.disabled=true
+ btn.onclick=()=>play(id).catch(()=>updateExamples('Playback failed. Try a short WAV recording.'))
+ const group=i===0||i===5?$('examples'):more.querySelector('div')
+ group.append(btn)
+}
+$('examples').append(more)
+$('note').append(document.createElement('br'),ids.map((id,i)=>labels[i]+' · '+id).join(', '))
 </script>
 
 <script src="studio.js"></script>
