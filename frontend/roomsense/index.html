@@ -1,0 +1,103 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>RoomSense • Acoustic studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f3ef;color:#203b37;font:15px system-ui}main{max-width:1140px;margin:auto;padding:3vw}header,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{font-weight:750;font-size:24px;padding-bottom:20px;border-bottom:1px solid #ccc}small,label{font-size:12px;letter-spacing:.04em;font-weight:600}h1{font:normal clamp(32px,4vw,52px) Georgia;margin:26px 0 6px}p{line-height:1.55;color:#526563;margin:8px 0 18px}section{display:grid;grid-template-columns:1.8fr 1fr;gap:18px}article{border-radius:20px;background:white;padding:22px;min-width:0;margin-bottom:16px}#stage{background:#e2e9e4}svg{width:100%;touch-action:none;user-select:none}button,select,input[type=file]::file-selector-button{font:600 14px system-ui;border:none;border-radius:24px;padding:11px 16px;background:#e9efec;color:#214841;cursor:pointer}button:hover,button.active{background:#194e45;color:white}button:disabled{opacity:.5}input{accent-color:#186859;max-width:100%}input[type=range]{width:100%}b{font-size:28px}h2{font-size:18px;margin:0 0 12px}hr{border:0;border-top:1px solid #ddd;margin:18px 0}#metrics{background:#143f38;color:white}#metrics p{color:#d1e4dc}#metrics b{color:#e5f5b7}#stage p{font-size:13px}summary{cursor:pointer} @media(max-width:740px){section{display:block}article{padding:15px}}
+</style>
+<main><header>◩ RoomSense <small>ACOUSTIC STUDIO &nbsp; / &nbsp; 01</small></header>
+<h1>Hear your room before you move.</h1><p>Compare a study spot by the wall with a desk farther inside the room.</p>
+<section><div><article id="stage"><div class=row><h2>Study room</h2><small>4.8 × 4.0 × 2.7 m</small></div>
+<svg viewBox="0 0 660 475" id="view" aria-label="Isometric room with draggable desk"></svg>
+<div class=row><button id=best class=active>Find a desk spot</button><button id=reset>Reset room</button></div>
+<p>Drag the desk or use the sliders. The orange line shows the first reflection from the window wall.</p></article>
+<article><h2>My layouts</h2>
+<div class=row><input id=title maxlength=60 placeholder="Name this layout" style="font:inherit;padding:10px;border:1px solid #bbb;border-radius:10px" aria-label="Layout name"><button id=save>Save copy</button></div><hr>
+<div class=row><select id=saved aria-label="Saved layouts" style="max-width:100%"></select><button id=load disabled>Load</button><button id=remove disabled>Delete</button></div>
+<p role=status id=message>Saved to local SQLite. Audio stays in the browser.</p></article>
+<article><h2>Listen side by side</h2>
+<p>Choose a short, dry voice recording. Your file stays on this device. Headphones work best.</p>
+<input type=file id=file accept="audio/*"><p id=status role=status>No recording selected</p>
+<div class=row><button id=a>Play original layout</button><button id=b>Play revised layout</button><button id=stop>Stop</button></div>
+<hr><h2>Measured room examples</h2><p id=note></p><div id=examples class=row></div></article></div>
+<div><article id=metrics><h2>Estimated echo decay · RT60</h2><div class=row><div><small>ORIGINAL</small><br><b id=before></b></div>→<div><small>REVISED</small><br><b id=after></b></div></div><hr><small>WALL REFLECTION / DIRECT SOUND</small><br><b id=early></b><p id=reason></p></article>
+<article><h2>Calibrate the original layout</h2><label>Original RT60 at 500 Hz · <span id="seconds"></span><input type="range" id="baseline" min=".15" max="2.5" step=".01" value="1.11"></label><p id="cal"></p><hr><h2>Desk placement</h2><label>Across <span id=xx></span><input id=x type=range min=75 max=405 value=100 step=5></label><br><label>Depth <span id=yy></span><input id=y type=range min=65 max=345 value=85 step=5></label><hr>
+<h2>Soft furnishings</h2><label><input id=rug type=checkbox checked> Large rug · 6 m²</label><br><br><label><input id=cur type=checkbox> Heavy curtains · 5 m²</label>
+<p>Move the desk to change reflections. Add fabric to shorten the room’s overall echo.</p></article>
+<article><details><summary>How the estimates work</summary><p>Illustrative 500 Hz Sabine model, 0.161 × volume / equivalent absorption area. Baseline derived from entered decay time (default about 7.5 m²), rug adds 1.8 and curtains 2.5. A voice and mic sit 40 cm apart along the desk. The search minimizes the strongest of four first-order wall reflections. More negative dB means a weaker reflection.</p><p>Simulated playback caps the decay target at 1 second to avoid amplifying noise. Playback uses four delayed copies plus a simplified decay tail. This does not measure your room, block outside noise or predict bass. Measured examples use a separate research room.</p></details></article></div></section></main>
+<script src="examples.js"></script><script>
+const $=id=>document.getElementById(id), controls=['x','y','rug','cur'], initial=[1,.85,false,false];
+function settings(){return [+$('x').value/100,+$('y').value/100,$('rug').checked,$('cur').checked]}
+function calc([x,y,r,c]){
+ let volumeFactor=.161*4.8*4*2.7; let rt=volumeFactor/(volumeFactor/(+$("baseline").value)+1.8*r+2.5*c)
+ let paths=[2*x,2*(4.8-x),Math.hypot(.4,2*y),Math.hypot(.4,2*(4-y))].map((d,i)=>[(d-.4)/343,(i==2&&c?.62:.94)*.4/d])
+ return {rt,paths,db:20*Math.log10(Math.max(...paths.map(p=>p[1])))}
+}
+let base=calc(initial),svg=$('view')
+function pt(x,y,z){return [302+(x-y)*68,130+(x+y)*36-z*63]}
+function render(){
+ base=calc(initial)
+ $('seconds').textContent=base.rt.toFixed(2)+' s'
+ $('cal').textContent=+$('baseline').value===1.11?'Default assumption. If you know the room’s decay time without the rug or curtains, enter it here.':'Manual baseline for this fixed-size room. Added fabric effects are still estimates.'
+
+ let s=settings(),[x,y,r,c]=s,v=calc(s),out=''
+ function face(points,color){out+='<polygon points="'+points.map(p=>pt(...p)).join(' ')+'" fill="'+color+'" stroke="#213b3725" stroke-width="1"/>'}
+ function box(a,b,z,w,d,h,top,left,right){
+ let A=[a,b,z+h],B=[a+w,b,z+h],C=[a+w,b+d,z+h],D=[a,b+d,z+h]
+ face([D,C,[a+w,b+d,z],[a,b+d,z]],left);face([C,B,[a+w,b,z],[a+w,b+d,z]],right);face([A,B,C,D],top)}
+ box(0,0,-.13,4.8,4,.13,'#f6e6cf','#c8b69c','#aa9b85')
+ for(let t=0;t<4;t+=.4)box(0,t,0,4.8,.39,.004,'#efe0c8','#decbae','#decbae')
+ box(-.08,0,0,.08,4,1.85,'white','white','#c3d5cf');box(0,-.08,0,4.8,.08,1.85,'white','#f9fbf7','white')
+ for(let i=0;i<3;i++)box(.55+i*1.06,0,.62,1.02,.04,1.05,'white','#add6df','#fafafa')
+ if(c)for(let i=0;i<18;i++)box(.35+.2*i,.05,.08,.2,.09,1.68,'#699989',i%2?'#41776d':'#50897a','#31675e')
+ if(r)box(.9,.8,.01,3,2,.02,'#cba6a0','#af8780','#b89088')
+ for(let a of [-.55,.48])for(let b of [-.26,.2])box(x+a,y+b,.03,.07,.07,.7,'#765944','#815941','#624937')
+ box(x-.65,y-.34,.73,1.3,.68,.08,'#df9856','#bd713c','#a6622a')
+ box(x-.27,y-.22,.81,.54,.06,.35,'#56716c','#203e39','#334f49')
+ box(x-.22,y+.06,.81,.44,.15,.02,'#f4eee3','#555','#666')
+ out+='<polyline points="'+[pt(x-.2,y,1.2),pt(x,0,1.2),pt(x+.2,y,1.2)].join(' ')+'" fill="none" stroke="#eb6826" stroke-dasharray="5 4" stroke-width="3"/>'
+ svg.innerHTML=out
+ $('xx').textContent=x.toFixed(2)+' m';$('yy').textContent=y.toFixed(2)+' m'
+ $('before').textContent=base.rt.toFixed(2)+' s';$('after').textContent=v.rt.toFixed(2)+' s'
+ $('early').textContent=base.db.toFixed(1)+' → '+v.db.toFixed(1)+' dB'
+ let diff=v.db-base.db;$('reason').textContent=Math.abs(diff)<.05?'Strongest wall reflection unchanged.': 'Strongest wall reflection is '+Math.abs(diff).toFixed(1)+' dB '+(diff<0?'weaker.':'stronger.')
+}
+$('baseline').oninput=render;controls.forEach(k=>$(k).oninput=render)
+$('reset').onclick=()=>{$('baseline').value=1.11;$('x').value=100;$('y').value=85;$('rug').checked=$('cur').checked=false;render()}
+$('best').onclick=()=>{let min=Infinity;for(let x=75;x<=405;x+=5)for(let y=65;y<=345;y+=5){let score=calc([x/100,y/100,false,$('cur').checked]).db+.00001*Math.abs(x-240);if(score<min){min=score;$('x').value=x;$('y').value=y}}render()}
+function drag(e){let p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse()),a=(p.x-302)/68,b=(p.y-130+49)/36;$('x').value=50*(b+a);$('y').value=50*(b-a);render()}
+svg.onpointerdown=e=>{svg.setPointerCapture(e.pointerId);drag(e)};svg.onpointermove=e=>{if(svg.hasPointerCapture(e.pointerId))drag(e)}
+render()
+</script>
+<script>
+let ctx,clip,source,bus
+function stopSound(){source?.stop();bus?.disconnect();source=null;bus=null}
+$('stop').onclick=()=>{stopSound();$('status').textContent='Stopped'}
+$('file').onchange=async e=>{
+ stopSound();clip=null
+ try{ctx??=new AudioContext();$('status').textContent='Reading clip…';clip=await ctx.decodeAudioData(await e.target.files[0].arrayBuffer());$('status').textContent='Ready · first '+Math.min(clip.duration,12).toFixed(1)+' seconds'}
+ catch{$('status').textContent='Choose a short WAV or MP3 recording.'}}
+async function play(mode){
+ if(!clip){$('status').textContent='Choose a voice file first.';return}
+ stopSound();ctx.resume()
+ const real=!!measured[mode],v=mode==='original'?base:calc(settings())
+ const ref=measured[real?mode:'0769']
+ const buf=await ctx.decodeAudioData(Uint8Array.from(atob(ref[1]),x=>x.charCodeAt(0)).buffer)
+ stopSound()
+ let data=buf.getChannelData(0)
+ if(!real){
+ for(let i=0;i<data.length;i++){let t=i/ctx.sampleRate;data[i]=t<.015?0:data[i]*Math.exp(-6.908*t*(1/Math.min(1,v.rt)-1/ref[0]))}
+ data[0]=1
+ for(let [delay,amp] of v.paths)data[Math.round(delay*ctx.sampleRate)]+=amp
+ }
+ let filter=ctx.createConvolver();filter.normalize=false;filter.buffer=buf
+ bus=ctx.createGain();bus.gain.value=.47/Math.sqrt(data.reduce((a,b)=>a+b*b,0))
+ source=ctx.createBufferSource();source.buffer=clip;source.connect(filter).connect(bus).connect(ctx.destination)
+ $('status').textContent='Playing · '+mode
+ source.onended=()=>{if(source?.buffer===clip&&ctx.currentTime>=finish)$('status').textContent='Playback complete'}
+ const finish=ctx.currentTime+Math.min(12,clip.duration)
+ source.start(0,0,Math.min(12,clip.duration))
+}
+$('a').onclick=()=>play('original');$('b').onclick=()=>play('revised')
+$('note').innerHTML='Six measured layouts in one research room. Compare 0212 with 0769. Times are broadband T20 estimates extrapolated to 60 dB. <br><small>Adapted from <a href="https://zenodo.org/records/4923187">Motus</a> by Götz, Schlecht &amp; Pulkki · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Source 1, mono, cropped and normalized.</small>'
+for(let id of Object.keys(measured).sort((a,b)=>measured[a][0]-measured[b][0])){let btn=document.createElement('button');btn.textContent=id+' · '+measured[id][0].toFixed(2)+' s';btn.onclick=()=>play(id);$('examples').append(btn)}
+</script>
+
+<script src="studio.js"></script>
